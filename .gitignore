@@ -52,3 +52,4 @@ attendance.db-shm
 attendance.db-wal
 
 faces/
+service_log.txt
