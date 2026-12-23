@@ -53,3 +53,7 @@ attendance.db-wal
 
 faces/
 service_log.txt
+running.lock
+service_log.old.txt
+running.lock
+service_log.old.txt

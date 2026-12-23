@@ -1,18 +1,22 @@
 @echo off
-:: Hikvision Attendance System — Auto Start
+:: Hikvision Attendance System - Auto Start
 :: Runs hidden via run_hidden.vbs
-:: Log file is wiped clean on every fresh start
+
+cd /d "%~dp0"
+
+:: running.lock stays open while the program runs.
+:: A second copy cannot open it, so it exits without doing anything.
+2>nul (9>"running.lock" call :START)
+exit /b
 
 :START
-cd /d "C:\Users\User\OneDrive\Desktop\temp-dev\nexirion\hikvision-setup"
+:: Keep old logs. Start a new file only when it is bigger than 5 MB
+for %%F in (service_log.txt) do if %%~zF GTR 5000000 move /y service_log.txt service_log.old.txt >nul
 
-:: Overwrite log file on every fresh start (keeps it clean)
-echo [START] System initiated at %date% %time% > service_log.txt
+echo [START] System initiated at %date% %time% >> service_log.txt
 
-:: Run node — append all output to the fresh log
 node index.js >> service_log.txt 2>&1
 
-:: If script stops or crashes — append to log and restart
 echo [CRASH] Script stopped at %date% %time% >> service_log.txt
 echo [INFO] Restarting in 10 seconds... >> service_log.txt
 timeout /t 10 /nobreak >nul
