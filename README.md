@@ -33,7 +33,8 @@ Node.js service ──► SQLite (attendance.db), status = PENDING
 | **Startup validation** | Refuses to start if `.env` is missing the API URL, device key, or any per-device setting |
 | **Watchdog logger** | Logs readable error messages for HTTP errors (`401`, `404`, `503`, ...) |
 | **Pagination** | Reads device records in pages of 1000, so long downtime is no problem |
-| **Auto restart / start** | A `.bat` loop restarts the service after a crash, and Task Scheduler starts it at login |
+| **Auto restart / start** | A `.bat` loop restarts the service after a crash, only one copy can run, and Task Scheduler starts it at login |
+| **Status window** | A desktop icon shows Running or Stopped, with a Start button for office staff |
 
 ---
 
@@ -131,7 +132,7 @@ Healthy output looks like this:
 
 ### 6. Auto start (Task Scheduler)
 
-1. Edit the paths in `start-attendance.bat` and `run_hidden.vbs` to your real install folder.
+1. Put the project in its final folder. `start-attendance.bat` and `run_hidden.vbs` find their own folder, so no paths need editing.
 2. Open **Task Scheduler** and click **Create Basic Task**.
 3. **Name:** `Attendance System`. **Trigger:** `When I log on`. **Action:** `Start a program`.
 4. **Program/script:** `wscript.exe`
@@ -142,6 +143,15 @@ Healthy output looks like this:
    - **Conditions:** uncheck **Start only if on AC power**
    - **Settings:** uncheck **Stop the task if it runs longer than**
 8. Log in again and check that **Last Run Time** matches.
+
+### 7. Status window (desktop icon)
+
+1. Right-click `open-status.vbs` → **Show more options** → **Send to** → **Desktop (create shortcut)**.
+2. Rename the shortcut to `Attendance`.
+
+Double-click it to see **RUNNING** or **STOPPED**. If stopped, click **Start Program**. Closing the window does not stop the service.
+
+> **RUNNING** means the program is on. It does not confirm that the device or HRMS is reachable.
 
 ---
 
@@ -186,7 +196,7 @@ The device key is sent in the `X-Device-Key` header.
 | `development` | All levels | All levels |
 | `production` | All levels | `WARN` and `ERROR` only |
 
-The log file is wiped on every restart, so it never grows without limit. Log times use the PC's local time, so keep the PC timezone set to Dhaka.
+The log is kept across restarts. When it is over 5 MB at a start or crash restart, it is moved to `service_log.old.txt`. Log times use the PC's local time, so keep the PC timezone set to Dhaka.
 
 ---
 
@@ -209,12 +219,12 @@ The log file is wiped on every restart, so it never grows without limit. Log tim
 
 ## Updating the code or `.env`
 
-Any change needs a restart of `node.exe`:
+Any change needs a restart of the service:
 
 1. Disable the Task Scheduler task.
-2. In an admin Command Prompt: `taskkill /F /IM node.exe`
+2. In Task Manager, end the **Command Prompt** group that contains **Node.js**.
 3. Make the change.
-4. Run `node index.js` to test, then re-enable the task.
+4. Run `node index.js` to test, press `Ctrl + C`, then re-enable the task and start the service from the status window.
 
 > Never delete `attendance.db` while the script is running. It holds the checkpoint and any unsynced punches.
 
@@ -229,16 +239,20 @@ Any change needs a restart of `node.exe`:
 | `localDb.js` | SQLite: checkpoints and punch state machine |
 | `logger.js` | Console and file logger |
 | `downloadFaces.js` | One-time face image downloader (not part of the sync, endpoints untested) |
-| `start-attendance.bat` | Runs the service, restarts on crash, wipes the log on start |
+| `start-attendance.bat` | Runs the service, restarts on crash, keeps the log, blocks a second copy |
 | `run_hidden.vbs` | Launches the `.bat` with no visible window |
+| `open-status.vbs` | Opens the status window |
+| `status-window.ps1` | Status window with the Start button |
 | `.env` | Your configuration (never commit it) |
 | `.env.example` | Configuration template |
 | `attendance.db` | Auto-created SQLite database. Do not delete |
 | `service_log.txt` | Auto-created log file |
+| `service_log.old.txt` | Older log, created automatically |
+| `running.lock` | Auto-created while the service runs |
 
 ---
 
 ## Stopping the service
 
 - **Manual run:** press `Ctrl + C`.
-- **Task Scheduler:** find `Attendance System` and click **End Task**.
+- **Background run:** in Task Manager, end the **Command Prompt** group that contains **Node.js**. **End Task** in Task Scheduler does not stop it.
